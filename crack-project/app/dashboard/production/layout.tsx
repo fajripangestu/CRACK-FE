@@ -11,6 +11,7 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import CurrentUserGreeting from "../components/CurrentUserGreeting";
+import { logout } from "../logout";
 
 const PRODUCTION_HREF = "/dashboard/production";
 const menuItems = [
@@ -40,8 +41,7 @@ export default function ProductionDashboardLayout({
   }, []);
 
   function handleLogout() {
-    document.cookie = "token=; Path=/; Max-Age=0";
-    window.location.href = "/login";
+    void logout();
   }
 
   return (

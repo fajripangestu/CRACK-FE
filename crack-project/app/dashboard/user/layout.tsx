@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import CurrentUserGreeting from "../components/CurrentUserGreeting";
+import { logout } from "../logout";
 import {
   ArrowRightOnRectangleIcon,
   Bars3Icon,
@@ -103,10 +104,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
-  const handleLogout = () => {
-    document.cookie = "token=; Path=/; Max-Age=0";
-    window.location.href = "/login";
-  };
+  const handleLogout = () => void logout();
 
   const linkBase =
     "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";

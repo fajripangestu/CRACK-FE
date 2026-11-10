@@ -12,6 +12,7 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import CurrentUserGreeting from "../components/CurrentUserGreeting";
+import { logout } from "../logout";
 
 const SALES_HREF = "/dashboard/sales";
 
@@ -39,8 +40,7 @@ export default function SalesDashboardLayout({ children }: { children: React.Rea
   }, []);
 
   function handleLogout() {
-    document.cookie = "token=; Path=/; Max-Age=0";
-    window.location.href = "/login";
+    void logout();
   }
 
   return (

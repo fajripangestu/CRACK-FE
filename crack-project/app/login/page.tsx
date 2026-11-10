@@ -96,7 +96,14 @@ export default function LoginPage() {
         `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"}/auth/login`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-Client-Timezone":
+              Intl.DateTimeFormat().resolvedOptions().timeZone,
+            "X-Client-Language": navigator.language,
+            "X-Screen-Width": String(window.screen.width),
+            "X-Screen-Height": String(window.screen.height),
+          },
           body: JSON.stringify({ email, password }),
           credentials: "include",
         },
