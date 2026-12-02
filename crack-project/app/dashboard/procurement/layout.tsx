@@ -7,19 +7,26 @@ import {
   ArrowRightOnRectangleIcon,
   Bars3Icon,
   ClipboardDocumentCheckIcon,
+  ClipboardDocumentListIcon,
   Squares2X2Icon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import CurrentUserGreeting from "../components/CurrentUserGreeting";
+import DepartmentManagerAccessGuard from "../components/DepartmentManagerAccessGuard";
 import { logout } from "../logout";
 
 const PROCUREMENT_HREF = "/dashboard/procurement";
 const menuItems = [
   { label: "Beranda", href: PROCUREMENT_HREF, icon: Squares2X2Icon },
   {
-    label: "Persetujuan Customer Order",
+    label: "Persetujuan Penawaran",
     href: `${PROCUREMENT_HREF}/persetujuan-order`,
     icon: ClipboardDocumentCheckIcon,
+  },
+  {
+    label: "Pemesanan Customer",
+    href: `${PROCUREMENT_HREF}/pemesanan-customer`,
+    icon: ClipboardDocumentListIcon,
   },
 ];
 
@@ -146,7 +153,9 @@ export default function ProcurementDashboardLayout({
         </aside>
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
+          <DepartmentManagerAccessGuard department="PROCUREMENT">
+            {children}
+          </DepartmentManagerAccessGuard>
         </main>
       </div>
     </div>

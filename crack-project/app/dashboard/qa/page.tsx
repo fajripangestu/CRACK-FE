@@ -6,9 +6,9 @@ import {
 
 const pages = [
   {
-    title: "Persetujuan Customer Order",
+    title: "Persetujuan Penawaran",
     description:
-      "Periksa order dan catat keputusan persetujuan QA berdasarkan posisi Anda.",
+      "Periksa penawaran dan catat keputusan persetujuan QA berdasarkan posisi Anda.",
     href: "/dashboard/qa/persetujuan-order",
     icon: ClipboardDocumentCheckIcon,
   },
@@ -22,7 +22,7 @@ export default function QaDashboardPage() {
           Dashboard QA
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Tinjau customer order dan kelola persetujuan QA.
+          Tinjau penawaran customer dan kelola persetujuan QA.
         </p>
       </header>
 

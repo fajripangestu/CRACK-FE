@@ -124,7 +124,7 @@ export default function SalesCustomerDetailsPage() {
     <div className="w-full">
       <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-text sm:text-3xl">Daftar Customer Detail</h1>
+          <h1 className="text-2xl font-semibold text-text sm:text-3xl">Detail Customer</h1>
           <p className="mt-1 text-sm text-slate-500">
             {loading ? "Memuat data..." : `${customers.length} customer terdaftar`}
           </p>

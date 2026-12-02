@@ -65,6 +65,7 @@ const ENUM_OPTIONS: Record<string, string[]> = {
   orderStatus: [
     "Pengajuan penawaran",
     "Jawaban penawaran",
+    "Diterima",
     "Pemesanan",
     "Produksi",
     "Inspeksi",
@@ -278,7 +279,14 @@ function SelectField({ name, label }: { name: string; label: string }) {
   );
 }
 
-export default function SalesCustomerOrdersPage() {
+export function SalesCustomerOrdersPage({
+  mode = "offers",
+}: {
+  mode?: "offers" | "orders";
+}) {
+  const isOrdersPage = mode === "orders";
+  const numberPrefix = isOrdersPage ? "SO" : "QO";
+  const pageTitle = isOrdersPage ? "Pemesanan Customer" : "Penawaran Customer";
   const router = useRouter();
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [customers, setCustomers] = useState<CustomerDetail[]>([]);
@@ -293,9 +301,13 @@ export default function SalesCustomerOrdersPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const selectedOrder = orders.find((order) => order.id === selectedOrderId) ?? null;
 
+  const matchingOrders = useMemo(
+    () => orders.filter((order) => order.SO.startsWith(numberPrefix)),
+    [orders, numberPrefix],
+  );
   const filteredOrders = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("id-ID");
-    return orders.filter((order) => {
+    return matchingOrders.filter((order) => {
       const matchesStatus = statusFilter === "ALL" || order.orderStatus === statusFilter;
       const matchesSearch =
         !query ||
@@ -310,7 +322,7 @@ export default function SalesCustomerOrdersPage() {
         ].some((value) => value.toLocaleLowerCase("id-ID").includes(query));
       return matchesStatus && matchesSearch;
     });
-  }, [orders, search, statusFilter]);
+  }, [matchingOrders, search, statusFilter]);
 
   useEffect(() => {
     const token = getSavedToken();
@@ -459,23 +471,27 @@ export default function SalesCustomerOrdersPage() {
     <div className="w-full">
       <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-text sm:text-3xl">Daftar Customer Order</h1>
+          <h1 className="text-2xl font-semibold text-text sm:text-3xl">{pageTitle}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {loading ? "Memuat data..." : `${orders.length} order terdaftar`}
+            {loading
+              ? "Memuat data..."
+              : `${matchingOrders.length} ${isOrdersPage ? "pemesanan" : "penawaran"} terdaftar`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setShowForm((open) => !open);
-            setFormError("");
-            setSuccess("");
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <PlusIcon className="h-5 w-5" />
-          {showForm ? "Tutup Form" : "Tambah Customer Order"}
-        </button>
+        {!isOrdersPage && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowForm((open) => !open);
+              setFormError("");
+              setSuccess("");
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <PlusIcon className="h-5 w-5" />
+            {showForm ? "Tutup Form" : "Tambah Penawaran Customer"}
+          </button>
+        )}
       </header>
 
       {error && <p role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
@@ -583,7 +599,7 @@ export default function SalesCustomerOrdersPage() {
               disabled={saving || customers.length === 0}
               className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? "Menyimpan..." : "Simpan Customer Order"}
+              {saving ? "Menyimpan..." : "Simpan Penawaran Customer"}
             </button>
           </div>
         </form>
@@ -596,15 +612,15 @@ export default function SalesCustomerOrdersPage() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Cari nomor QO, customer, atau produk"
-            aria-label="Cari customer order"
+            placeholder={`Cari nomor ${numberPrefix}, customer, atau produk`}
+            aria-label={`Cari ${isOrdersPage ? "pemesanan" : "penawaran"} customer`}
             className="w-full rounded-lg border border-border bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
-          aria-label="Filter status customer order"
+          aria-label={`Filter status ${isOrdersPage ? "pemesanan" : "penawaran"} customer`}
           className="rounded-lg border border-border bg-white px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
         >
           <option value="ALL">Semua status</option>
@@ -620,7 +636,7 @@ export default function SalesCustomerOrdersPage() {
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 id="selected-order-title" className="font-semibold text-text">
-            Customer Order Terpilih
+            {pageTitle} Terpilih
           </h2>
           {selectedOrder && (
             <button
@@ -639,7 +655,7 @@ export default function SalesCustomerOrdersPage() {
               {selectedOrder ? (
                 <>
                   <tr className="align-top text-slate-700">
-                    <th scope="row" className="w-[12%] bg-background px-3 py-3 font-semibold text-text">Nomor QO</th>
+                    <th scope="row" className="w-[12%] bg-background px-3 py-3 font-semibold text-text">Nomor {numberPrefix}</th>
                     <td className="w-[21%] break-words px-3 py-3">{selectedOrder.SO}</td>
                     <th scope="row" className="w-[12%] bg-background px-3 py-3 font-semibold text-text">Perusahaan</th>
                     <td className="w-[21%] break-words px-3 py-3">{selectedOrder.customerDetail.companyName}</td>
@@ -707,7 +723,7 @@ export default function SalesCustomerOrdersPage() {
             </colgroup>
             <thead className="bg-primary text-white">
               <tr>
-                <th rowSpan={2} scope="col" className="px-4 py-3 font-semibold">Nomor QO</th>
+                <th rowSpan={2} scope="col" className="px-4 py-3 font-semibold">Nomor {numberPrefix}</th>
                 <th rowSpan={2} scope="col" className="px-4 py-3 font-semibold">Customer</th>
                 <th rowSpan={2} scope="col" className="px-4 py-3 font-semibold">Produk</th>
                 <th rowSpan={2} scope="col" className="px-4 py-3 font-semibold">Kuantitas</th>
@@ -728,11 +744,11 @@ export default function SalesCustomerOrdersPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {loading ? (
-                <tr><td colSpan={7 + APPROVAL_DEPARTMENTS.length}><EmptyState>Memuat data order...</EmptyState></td></tr>
-              ) : orders.length === 0 ? (
-                <tr><td colSpan={7 + APPROVAL_DEPARTMENTS.length}><EmptyState>Belum ada customer order.</EmptyState></td></tr>
+                <tr><td colSpan={7 + APPROVAL_DEPARTMENTS.length}><EmptyState>Memuat data...</EmptyState></td></tr>
+              ) : matchingOrders.length === 0 ? (
+                <tr><td colSpan={7 + APPROVAL_DEPARTMENTS.length}><EmptyState>Belum ada {isOrdersPage ? "pemesanan" : "penawaran"} customer.</EmptyState></td></tr>
               ) : filteredOrders.length === 0 ? (
-                <tr><td colSpan={7 + APPROVAL_DEPARTMENTS.length}><EmptyState>Tidak ada order yang cocok dengan filter.</EmptyState></td></tr>
+                <tr><td colSpan={7 + APPROVAL_DEPARTMENTS.length}><EmptyState>Tidak ada {isOrdersPage ? "pemesanan" : "penawaran"} yang cocok dengan filter.</EmptyState></td></tr>
               ) : (
                 filteredOrders.map((order) => (
                   <tr
@@ -787,10 +803,16 @@ export default function SalesCustomerOrdersPage() {
         </div>
         <div className="border-t border-border px-5 py-4">
           <p className="text-sm text-slate-500">
-            {loading ? "Memuat..." : `${filteredOrders.length} dari ${orders.length} order`}
+            {loading
+              ? "Memuat..."
+              : `${filteredOrders.length} dari ${matchingOrders.length} ${isOrdersPage ? "pemesanan" : "penawaran"}`}
           </p>
         </div>
       </section>
     </div>
   );
+}
+
+export default function SalesCustomerOrderOffersPage() {
+  return <SalesCustomerOrdersPage mode="offers" />;
 }

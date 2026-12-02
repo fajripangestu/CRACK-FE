@@ -45,6 +45,13 @@ export async function proxy(req: NextRequest) {
     if (area === "/dashboard/sales" && payload.department !== "SALES") {
       return NextResponse.redirect(new URL("/unauthorized", req.url));
     }
+    if (
+      area === "/dashboard/sales" &&
+      pathname.startsWith("/dashboard/sales/persetujuan-order") &&
+      payload.position !== "MANAGER"
+    ) {
+      return NextResponse.redirect(new URL("/unauthorized", req.url));
+    }
     if (area === "/dashboard/qa" && payload.department !== "QA") {
       return NextResponse.redirect(new URL("/unauthorized", req.url));
     }

@@ -167,10 +167,11 @@ function getErrorMessage(body: unknown, fallback: string) {
 
 async function fetchDepartmentOrders(
   token: string,
-  department: "QA" | "PRODUCTION" | "PPC" | "PROCUREMENT",
+  department: "SALES" | "QA" | "PRODUCTION" | "PPC" | "PROCUREMENT",
   departmentLabel: string,
 ): Promise<QaOrder[]> {
-  const endpoint = department.toLocaleLowerCase("en-US");
+  const endpoint =
+    department === "SALES" ? "sales/manager" : department.toLocaleLowerCase("en-US");
   const response = await fetch(`${API_URL}/customer-orders/${endpoint}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
@@ -244,7 +245,7 @@ export default function DepartmentOrderApprovals({
   department,
   departmentLabel,
 }: {
-  department: "QA" | "PRODUCTION" | "PPC" | "PROCUREMENT";
+  department: "SALES" | "QA" | "PRODUCTION" | "PPC" | "PROCUREMENT";
   departmentLabel: string;
 }) {
   const router = useRouter();
@@ -314,6 +315,7 @@ export default function DepartmentOrderApprovals({
   const filteredOrders = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("id-ID");
     return orders.filter((order) => {
+      if (!order.SO.startsWith("QO")) return false;
       const approvalStatus = order.approval?.status ?? "PENDING";
       const matchesStatus = statusFilter === "ALL" || approvalStatus === statusFilter;
       const matchesSearch =
@@ -328,14 +330,17 @@ export default function DepartmentOrderApprovals({
     });
   }, [orders, search, statusFilter]);
 
+  const offerOrders = orders.filter((order) => order.SO.startsWith("QO"));
   const pendingCount = orders.filter(
-    (order) => !order.approval || order.approval.status === "PENDING",
+    (order) =>
+      order.SO.startsWith("QO") &&
+      (!order.approval || order.approval.status === "PENDING"),
   ).length;
   const approvedCount = orders.filter(
-    (order) => order.approval?.status === "APPROVED",
+    (order) => order.SO.startsWith("QO") && order.approval?.status === "APPROVED",
   ).length;
   const rejectedCount = orders.filter(
-    (order) => order.approval?.status === "REJECTED",
+    (order) => order.SO.startsWith("QO") && order.approval?.status === "REJECTED",
   ).length;
 
   async function submitDecision(status: "APPROVED" | "REJECTED") {
@@ -351,7 +356,7 @@ export default function DepartmentOrderApprovals({
     setSuccess("");
     try {
       const response = await fetch(
-        `${API_URL}/customer-orders/${selectedOrder.id}/${department.toLocaleLowerCase("en-US")}-approval`,
+        `${API_URL}/customer-orders/${selectedOrder.id}/${department === "SALES" ? "sales" : department.toLocaleLowerCase("en-US")}-approval`,
         {
           method: "PATCH",
           headers: {
@@ -385,10 +390,10 @@ export default function DepartmentOrderApprovals({
     <div className="flex w-full flex-col">
       <header className="mb-6">
         <h1 className="text-2xl font-semibold text-text sm:text-3xl">
-          Persetujuan Customer Order
+          Persetujuan Penawaran
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          {loading ? "Memuat data..." : `${orders.length} order tersedia untuk ${departmentLabel}`}
+          {loading ? "Memuat data..." : `${offerOrders.length} penawaran tersedia untuk ${departmentLabel}`}
         </p>
       </header>
 

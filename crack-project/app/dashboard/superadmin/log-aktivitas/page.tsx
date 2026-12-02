@@ -36,72 +36,13 @@ interface ActivityLog {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const PAGE_SIZE = 10;
-const ACTIVITY_LOG_COLUMNS = [
-  "ID",
-  "User ID",
-  "User",
-  "Action",
-  "Module",
-  "Description",
-  "Entity Type",
-  "Entity ID",
-  "Method",
-  "Endpoint",
-  "Referer",
-  "Status Code",
-  "IP Address",
-  "User Agent",
-  "Browser",
-  "OS",
-  "Device Type",
-  "Language",
-  "Timezone",
-  "Screen Width",
-  "Screen Height",
-  "Created At",
-];
-const COLUMN_COUNT = ACTIVITY_LOG_COLUMNS.length;
+const COLUMN_COUNT = 4;
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleString("id-ID", {
     dateStyle: "medium",
     timeStyle: "short",
   });
-
-const badgeClass =
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset";
-
-function ActionBadge({ action }: { action: string }) {
-  const color =
-    action.toLowerCase() === "delete"
-      ? "bg-red-50 text-red-700 ring-red-200"
-      : action.toLowerCase() === "create"
-        ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-        : "bg-blue-50 text-blue-700 ring-blue-200";
-
-  return (
-    <span className={`${badgeClass} ${color}`}>
-      {action.replaceAll("_", " ").toLowerCase()}
-    </span>
-  );
-}
-
-function StatusBadge({ statusCode }: { statusCode: number | null }) {
-  if (statusCode === null) return <span className="text-slate-400">—</span>;
-
-  const success = statusCode >= 200 && statusCode < 400;
-  return (
-    <span
-      className={`${badgeClass} ${
-        success
-          ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-          : "bg-red-50 text-red-700 ring-red-200"
-      }`}
-    >
-      {statusCode}
-    </span>
-  );
-}
 
 export default function ActivityLogPage() {
   const router = useRouter();
@@ -110,8 +51,6 @@ export default function ActivityLogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [actionFilter, setActionFilter] = useState("ALL");
-  const [moduleFilter, setModuleFilter] = useState("ALL");
   const [newestFirst, setNewestFirst] = useState(true);
   const [page, setPage] = useState(1);
 
@@ -184,54 +123,12 @@ export default function ActivityLogPage() {
     };
   }, [loadLogs, router]);
 
-  const actionOptions = useMemo(
-    () => Array.from(new Set(logs.map((log) => log.action))).sort(),
-    [logs]
-  );
-  const moduleOptions = useMemo(
-    () =>
-      Array.from(
-        new Set(logs.map((log) => log.module).filter((value): value is string => Boolean(value)))
-      ).sort(),
-    [logs]
-  );
-
   const filteredLogs = useMemo(() => {
     const query = search.trim().toLowerCase();
     const result = logs.filter((log) => {
-      const searchable = [
-        log.user?.name,
-        log.id,
-        log.userId,
-        log.action,
-        log.module,
-        log.description,
-        log.entityType,
-        log.entityId?.toString(),
-        log.method,
-        log.endpoint,
-        log.referer,
-        log.statusCode?.toString(),
-        log.ipAddress,
-        log.userAgent,
-        log.browser,
-        log.os,
-        log.deviceType,
-        log.language,
-        log.timezone,
-        log.screenWidth?.toString(),
-        log.screenHeight?.toString(),
-        log.createdAt,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      return (
-        (actionFilter === "ALL" || log.action === actionFilter) &&
-        (moduleFilter === "ALL" || log.module === moduleFilter) &&
-        (!query || searchable.includes(query))
-      );
+      const searchable =
+        `${log.user?.name ?? ""} ${log.action} ${log.description ?? ""} ${formatDate(log.createdAt)}`.toLowerCase();
+      return !query || searchable.includes(query);
     });
 
     result.sort((first, second) => {
@@ -240,7 +137,7 @@ export default function ActivityLogPage() {
       return newestFirst ? -difference : difference;
     });
     return result;
-  }, [actionFilter, logs, moduleFilter, newestFirst, search]);
+  }, [logs, newestFirst, search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -270,43 +167,11 @@ export default function ActivityLogPage() {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Cari user, aktivitas, endpoint, IP..."
+            placeholder="Cari user, action, description, atau tanggal..."
             aria-label="Cari log aktivitas"
             className="w-full rounded-full border border-border bg-surface py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </div>
-        <select
-          value={actionFilter}
-          onChange={(event) => {
-            setActionFilter(event.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter aksi"
-          className="rounded-full border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-        >
-          <option value="ALL">Semua aksi</option>
-          {actionOptions.map((action) => (
-            <option key={action} value={action}>
-              {action}
-            </option>
-          ))}
-        </select>
-        <select
-          value={moduleFilter}
-          onChange={(event) => {
-            setModuleFilter(event.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter modul"
-          className="rounded-full border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-        >
-          <option value="ALL">Semua modul</option>
-          {moduleOptions.map((module) => (
-            <option key={module} value={module}>
-              {module}
-            </option>
-          ))}
-        </select>
         <select
           value={newestFirst ? "desc" : "asc"}
           onChange={(event) => {
@@ -323,14 +188,13 @@ export default function ActivityLogPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[3000px] text-left text-sm">
+          <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="bg-primary text-center text-white">
               <tr>
-                {ACTIVITY_LOG_COLUMNS.map((column) => (
-                  <th key={column} className="px-4 py-3 font-semibold">
-                    {column}
-                  </th>
-                ))}
+                <th className="px-4 py-3 font-semibold">User</th>
+                <th className="px-4 py-3 font-semibold">Action</th>
+                <th className="px-4 py-3 font-semibold">Description</th>
+                <th className="px-4 py-3 font-semibold">Created At</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -378,48 +242,22 @@ export default function ActivityLogPage() {
 
               {!loading &&
                 !error &&
-                pageItems.map((log) => {
-                  const values = [
-                    log.id,
-                    log.userId,
-                    log.user?.name ?? "Tidak diketahui",
-                    <ActionBadge key="action" action={log.action} />,
-                    log.module,
-                    log.description,
-                    log.entityType,
-                    log.entityId,
-                    log.method,
-                    log.endpoint,
-                    log.referer,
-                    <StatusBadge key="status" statusCode={log.statusCode} />,
-                    log.ipAddress,
-                    log.userAgent,
-                    log.browser,
-                    log.os,
-                    log.deviceType,
-                    log.language,
-                    log.timezone,
-                    log.screenWidth,
-                    log.screenHeight,
-                    formatDate(log.createdAt),
-                  ];
-
-                  return (
-                    <tr key={log.id} className="align-top transition hover:bg-background">
-                      {values.map((value, index) => (
-                        <td
-                          key={ACTIVITY_LOG_COLUMNS[index]}
-                          className="max-w-64 px-4 py-3 text-slate-600"
-                          title={typeof value === "string" ? value : undefined}
-                        >
-                          <span className="block max-w-64 truncate">
-                            {value ?? "—"}
-                          </span>
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
+                pageItems.map((log) => (
+                  <tr key={log.id} className="align-top transition hover:bg-background">
+                    <td className="px-4 py-3 font-medium text-text">
+                      {log.user?.name ?? "Tidak diketahui"}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {log.action.replaceAll("_", " ")}
+                    </td>
+                    <td className="max-w-md px-4 py-3 text-slate-600">
+                      {log.description ?? "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                      {formatDate(log.createdAt)}
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>

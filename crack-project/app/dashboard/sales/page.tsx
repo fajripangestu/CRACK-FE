@@ -15,7 +15,11 @@ import {
   getSavedToken,
 } from "./data";
 
-const OFFER_STATUSES = new Set(["Pengajuan penawaran", "Jawaban penawaran"]);
+const OFFER_STATUSES = new Set([
+  "Pengajuan penawaran",
+  "Jawaban penawaran",
+  "Diterima",
+]);
 const ORDER_STAGES = [
   "Pemesanan",
   "Produksi",
@@ -149,7 +153,8 @@ export default function SalesDashboardPage() {
       offers: {
         total: offers.length,
         pending: countOffers("Pengajuan penawaran"),
-        accepted: countOffers("Jawaban penawaran"),
+        accepted:
+          countOffers("Jawaban penawaran") + countOffers("Diterima"),
         rejected: countOffers("Ditolak"),
         cancelled: countOffers("Dibatalkan"),
         converted: orderRecords.length,

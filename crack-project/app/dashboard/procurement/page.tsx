@@ -12,7 +12,7 @@ export default function ProcurementDashboardPage() {
           Dashboard Procurement
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Tinjau customer order dan kelola persetujuan Procurement.
+          Tinjau penawaran customer dan kelola persetujuan Procurement.
         </p>
       </header>
 
@@ -25,10 +25,10 @@ export default function ProcurementDashboardPage() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-text">
-            Persetujuan Customer Order
+            Persetujuan Penawaran
           </span>
           <span className="mt-1 block text-sm text-slate-600">
-            Periksa order dan catat keputusan persetujuan Procurement berdasarkan posisi Anda.
+            Periksa penawaran dan catat keputusan persetujuan Procurement berdasarkan posisi Anda.
           </span>
         </span>
         <ArrowRightIcon className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-primary" />

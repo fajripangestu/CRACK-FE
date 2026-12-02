@@ -13,15 +13,21 @@ import {
 } from "@heroicons/react/24/outline";
 import CurrentUserGreeting from "../components/CurrentUserGreeting";
 import { logout } from "../logout";
+import { getSalesProfile, getSavedToken } from "./data";
 
 const SALES_HREF = "/dashboard/sales";
 
 const menuItems = [
   { label: "Dashboard", href: SALES_HREF, icon: Squares2X2Icon },
-  { label: "Daftar Customer Detail", href: `${SALES_HREF}/customer-detail`, icon: UsersIcon },
+  { label: "Detail Customer", href: `${SALES_HREF}/customer-detail`, icon: UsersIcon },
   {
-    label: "Daftar Customer Order",
+    label: "Penawaran Customer",
     href: `${SALES_HREF}/customer-order`,
+    icon: ClipboardDocumentListIcon,
+  },
+  {
+    label: "Pemesanan Customer",
+    href: `${SALES_HREF}/pemesanan-customer`,
     icon: ClipboardDocumentListIcon,
   },
 ];
@@ -30,8 +36,18 @@ export default function SalesDashboardLayout({ children }: { children: React.Rea
   const pathname = usePathname();
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isSalesManager, setIsSalesManager] = useState(false);
 
   useEffect(() => {
+    const token = getSavedToken();
+    if (token) {
+      void getSalesProfile(token)
+        .then((profile) => setIsSalesManager(profile.position === "MANAGER"))
+        .catch((error: unknown) => {
+          console.error("Gagal memuat posisi pengguna Sales:", error);
+        });
+    }
+
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMobileOpen(false);
     };
@@ -42,6 +58,17 @@ export default function SalesDashboardLayout({ children }: { children: React.Rea
   function handleLogout() {
     void logout();
   }
+
+  const visibleMenuItems = isSalesManager
+    ? [
+        ...menuItems,
+        {
+          label: "Persetujuan Penawaran",
+          href: `${SALES_HREF}/persetujuan-order`,
+          icon: ClipboardDocumentListIcon,
+        },
+      ]
+    : menuItems;
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-text">
@@ -130,7 +157,7 @@ export default function SalesDashboardLayout({ children }: { children: React.Rea
             </button>
           </div>
           <nav aria-label="Menu dashboard Sales" className="space-y-2">
-            {menuItems.map(({ label, href, icon: Icon }) => (
+            {visibleMenuItems.map(({ label, href, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}

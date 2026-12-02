@@ -7,19 +7,26 @@ import {
   ArrowRightOnRectangleIcon,
   Bars3Icon,
   ClipboardDocumentCheckIcon,
+  ClipboardDocumentListIcon,
   Squares2X2Icon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import CurrentUserGreeting from "../components/CurrentUserGreeting";
+import DepartmentManagerAccessGuard from "../components/DepartmentManagerAccessGuard";
 import { logout } from "../logout";
 
 const PPC_HREF = "/dashboard/ppc";
 const menuItems = [
   { label: "Beranda", href: PPC_HREF, icon: Squares2X2Icon },
   {
-    label: "Persetujuan Customer Order",
+    label: "Persetujuan Penawaran",
     href: `${PPC_HREF}/persetujuan-order`,
     icon: ClipboardDocumentCheckIcon,
+  },
+  {
+    label: "Pemesanan Customer",
+    href: `${PPC_HREF}/pemesanan-customer`,
+    icon: ClipboardDocumentListIcon,
   },
 ];
 
@@ -146,7 +153,9 @@ export default function PpcDashboardLayout({
         </aside>
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
+          <DepartmentManagerAccessGuard department="PPC">
+            {children}
+          </DepartmentManagerAccessGuard>
         </main>
       </div>
     </div>

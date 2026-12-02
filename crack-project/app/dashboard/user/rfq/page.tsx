@@ -16,17 +16,6 @@ const PRODUCT_TYPES = ["Revolume", "Revxium"];
 const COATING_TYPES = ["Zn", "Al_Zn"];
 const CHEMICAL_TREATMENTS = ["Clear_Resin", "Tinted_Resin", "Passivation"];
 const EXPORT_OPTIONS = ["Domestik", "Export"];
-const ORDER_STATUSES = [
-  "Pengajuan penawaran",
-  "Jawaban penawaran",
-  "Pemesanan",
-  "Produksi",
-  "Quality checking",
-  "Packing",
-  "Dikirim",
-  "Selesai",
-  "Dibatalkan",
-];
 const API_URL = process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:3001";
 
 function getSavedToken() {
@@ -819,9 +808,6 @@ export default function TambahOrderPage() {
 
         {/* Informasi order */}
         <Section title="Informasi order" description="Data dasar pesanan dan customer.">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <SelectField {...f("orderStatus")} options={ORDER_STATUSES} />
-          </div>
           <div className="mt-4">
             <label htmlFor="generatedProductName" className="mb-1 block text-sm font-medium text-slate-700">
               Nama produk (otomatis)

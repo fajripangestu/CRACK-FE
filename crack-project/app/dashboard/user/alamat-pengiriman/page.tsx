@@ -35,6 +35,14 @@ const EMPTY_FORM: AddressForm = {
   phone: "",
 };
 
+const DEMO_ADDRESS_FORM: AddressForm = {
+  companyName: "PT Contoh Manufaktur",
+  companyAddress: "Jl. Industri Contoh No. 10, Kawasan Industri, Jakarta",
+  contactPerson: "Budi Santoso",
+  email: "demo@example.com",
+  phone: "081234567890",
+};
+
 function getSavedToken() {
   const tokenCookie = document.cookie.split("; ").find((cookie) => cookie.startsWith("token="));
   return tokenCookie ? decodeURIComponent(tokenCookie.slice("token=".length)) : null;
@@ -125,6 +133,12 @@ export default function ShippingAddressesPage() {
 
   function updateField(field: keyof AddressForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function fillDemoAddress() {
+    setForm(DEMO_ADDRESS_FORM);
+    setError("");
+    setSuccess("Form diisi dengan data contoh. Data belum disimpan.");
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -219,7 +233,17 @@ export default function ShippingAddressesPage() {
           onSubmit={handleSubmit}
           className="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6"
         >
-          <h2 className="text-lg font-semibold text-text">Tambah Alamat Pengiriman</h2>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-lg font-semibold text-text">Tambah Alamat Pengiriman</h2>
+            <button
+              type="button"
+              onClick={fillDemoAddress}
+              disabled={saving}
+              className="rounded-full border border-primary px-4 py-2 text-sm font-medium text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Isi Data Demo
+            </button>
+          </div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="companyName" className="mb-1.5 block text-sm font-medium text-text">

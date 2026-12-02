@@ -112,57 +112,71 @@ function StatCard({
 
 export default function SuperadminDashboardLanding() {
   const [users, setUsers] = useState<User[]>([]);
-  const [userHistories, setuserHistories] = useState<User[]>([]);
+  const [activityLogCount, setActivityLogCount] = useState(0);
   const [loadingUsers, setLoadingUsers] = useState(true);
+  const [loadingActivityLogs, setLoadingActivityLogs] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    const tokenCookie = document.cookie.split("; ").find((c) => c.startsWith("token="));
-    const savedToken = tokenCookie ? decodeURIComponent(tokenCookie.slice("token=".length)) : null;
+    const loadDashboardStats = async () => {
+      const tokenCookie = document.cookie
+        .split("; ")
+        .find((cookie) => cookie.startsWith("token="));
+      const savedToken = tokenCookie
+        ? decodeURIComponent(tokenCookie.slice("token=".length))
+        : null;
 
-    if (!savedToken) {
-      setError("Sesi tidak ditemukan. Silakan login ulang.");
-      setLoadingUsers(false);
-      return;
-    }
+      if (!savedToken) {
+        setError("Sesi tidak ditemukan. Silakan login ulang.");
+        setLoadingUsers(false);
+        setLoadingActivityLogs(false);
+        return;
+      }
 
-    const headers = { Authorization: `Bearer ${savedToken}` };
+      const headers = { Authorization: `Bearer ${savedToken}` };
 
-    // Cek akses dashboard superadmin
-    fetch(`${API_URL}/dashboard/superadmin`, { headers, credentials: "include" })
-      .then((res) => {
-        if (!res.ok) throw new Error("Unauthorized");
-      })
-      .catch(() => setError("Data dashboard gagal dimuat. Coba muat ulang halaman."));
+      fetch(`${API_URL}/dashboard/superadmin`, { headers, credentials: "include" })
+        .then((res) => {
+          if (!res.ok) throw new Error("Unauthorized");
+        })
+        .catch(() => setError("Data dashboard gagal dimuat. Coba muat ulang halaman."));
 
-    // Ambil daftar user untuk statistik
-    fetch(`${API_URL}/users`, { headers })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (Array.isArray(data)) setUsers(data);
-        else if (Array.isArray(data.users)) setUsers(data.users);
-        else console.error("Format data tidak sesuai:", data);
-      })
-      .catch((err) => {
-        console.error("Gagal fetch users:", err);
-        setError("Data dashboard gagal dimuat. Coba muat ulang halaman.");
-      })
-      .finally(() => setLoadingUsers(false));
-  fetch(`${API_URL}/userHistories`, { headers })
-    .then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    })
-    .then((data) => {
-      setuserHistories(data);
-    })
-    .catch((err) => {
-      console.error("Gagal fetch history:", err);
-    });
+      fetch(`${API_URL}/users`, { headers })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((data) => {
+          if (Array.isArray(data)) setUsers(data);
+          else if (Array.isArray(data.users)) setUsers(data.users);
+          else console.error("Format data tidak sesuai:", data);
+        })
+        .catch((err) => {
+          console.error("Gagal fetch users:", err);
+          setError("Data dashboard gagal dimuat. Coba muat ulang halaman.");
+        })
+        .finally(() => setLoadingUsers(false));
+
+      fetch(`${API_URL}/activity-logs/count`, { headers })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((count: unknown) => {
+          if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+            throw new Error("Format jumlah log aktivitas tidak sesuai");
+          }
+          setActivityLogCount(count);
+        })
+        .catch((err: unknown) => {
+          console.error("Gagal memuat jumlah log aktivitas:", err);
+          setError("Data dashboard gagal dimuat. Coba muat ulang halaman.");
+        })
+        .finally(() => setLoadingActivityLogs(false));
+    };
+
+    void loadDashboardStats();
   }, []);
 
   const countByRole = (role: string) => users.filter((u) => u.role === role).length;
@@ -238,8 +252,8 @@ export default function SuperadminDashboardLanding() {
           />
           <StatCard
             label="Log Aktivitas"
-            value={userHistories.length}
-            loading={false}
+            value={activityLogCount}
+            loading={loadingActivityLogs}
             icon={ClipboardDocumentListIcon}
           />
           <StatCard

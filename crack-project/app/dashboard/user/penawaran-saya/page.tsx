@@ -40,6 +40,7 @@ interface Offer {
   maxCoilWeight: number;
   export: string;
   note: string;
+  salesManagerNote?: string | null;
   customerDetail: CustomerAddress;
 }
 
@@ -56,6 +57,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:300
 const OFFER_STATUSES = [
   "Pengajuan penawaran",
   "Jawaban penawaran",
+  "Diterima",
   "Pemesanan",
   "Produksi",
   "Quality checking",
@@ -67,6 +69,7 @@ const OFFER_STATUSES = [
 const CANCELLABLE_OFFER_STATUSES = [
   "Pengajuan penawaran",
   "Jawaban penawaran",
+  "Diterima",
   "Pemesanan",
 ];
 const EDIT_FIELDS = [
@@ -212,7 +215,10 @@ function isOffer(value: unknown): value is Offer {
     typeof offer.minCoilWeight === "number" &&
     typeof offer.maxCoilWeight === "number" &&
     typeof offer.export === "string" &&
-    typeof offer.note === "string"
+    typeof offer.note === "string" &&
+    (offer.salesManagerNote === undefined ||
+      typeof offer.salesManagerNote === "string" ||
+      offer.salesManagerNote === null)
   );
 }
 
@@ -223,13 +229,29 @@ function formatDate(value: string) {
     : new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(date);
 }
 
-export default function MyOffersPage() {
+function formatNumber(value: number, unit: string) {
+  const formatted = new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 2,
+  }).format(value);
+  return unit ? `${formatted} ${unit}` : formatted;
+}
+
+export function MyOffersPage({
+  mode = "offers",
+}: {
+  mode?: "offers" | "orders";
+}) {
+  const isOrdersPage = mode === "orders";
+  const numberPrefix = isOrdersPage ? "SO" : "QO";
+  const pageTitle = isOrdersPage ? "Pesanan Saya" : "Penawaran Saya";
   const router = useRouter();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cancelingOfferId, setCancelingOfferId] = useState<string | null>(null);
   const [offerToCancel, setOfferToCancel] = useState<Offer | null>(null);
+  const [offerToReview, setOfferToReview] = useState<Offer | null>(null);
+  const [continuingOfferId, setContinuingOfferId] = useState<string | null>(null);
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
@@ -246,7 +268,10 @@ export default function MyOffersPage() {
     editForm !== null &&
     initialEditForm !== null &&
     JSON.stringify(editForm) !== JSON.stringify(initialEditForm);
-  const filteredOffers = offers.filter((offer) => {
+  const matchingOffers = offers.filter((offer) =>
+    offer.SO.startsWith(numberPrefix),
+  );
+  const filteredOffers = matchingOffers.filter((offer) => {
     const query = search.trim().toLocaleLowerCase("id-ID");
     const matchesSearch =
       !query ||
@@ -327,7 +352,12 @@ export default function MyOffersPage() {
   }, [router]);
 
   function startEditingOffer(offer: Offer) {
-    if (!CANCELLABLE_OFFER_STATUSES.includes(offer.orderStatus)) return;
+    if (
+      isOrdersPage ||
+      !CANCELLABLE_OFFER_STATUSES.includes(offer.orderStatus)
+    ) {
+      return;
+    }
     const form = toEditForm(offer);
     setEditingOfferId(offer.id);
     setEditForm(form);
@@ -440,7 +470,17 @@ export default function MyOffersPage() {
       }
       if (!isOffer(body)) throw new Error("Respons penawaran yang diperbarui tidak valid.");
 
-      setOffers((current) => current.map((offer) => (offer.id === body.id ? body : offer)));
+      setOffers((current) =>
+        current.map((offer) =>
+          offer.id === body.id
+            ? {
+                ...body,
+                salesManagerNote:
+                  body.salesManagerNote ?? offer.salesManagerNote ?? null,
+              }
+            : offer,
+        ),
+      );
       setConfirmEditSave(false);
       cancelEditingOffer();
     } catch (saveError: unknown) {
@@ -500,12 +540,82 @@ export default function MyOffersPage() {
     }
   }
 
+  async function handleContinueToOrder(offer: Offer) {
+    if (offer.orderStatus !== "Diterima" || continuingOfferId) return;
+
+    const tokenCookie = document.cookie
+      .split("; ")
+      .find((cookie) => cookie.startsWith("token="));
+    const token = tokenCookie
+      ? decodeURIComponent(tokenCookie.slice("token=".length))
+      : null;
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    setError("");
+    setContinuingOfferId(offer.id);
+    try {
+      const response = await fetch(
+        `${API_URL}/customer-orders/${encodeURIComponent(offer.id)}/continue-to-order`,
+        {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message =
+          typeof body === "object" &&
+          body !== null &&
+          "message" in body &&
+          typeof body.message === "string"
+            ? body.message
+            : "Gagal meneruskan penawaran ke pemesanan.";
+        throw new Error(message);
+      }
+      if (
+        typeof body !== "object" ||
+        body === null ||
+        !("id" in body) ||
+        body.id !== offer.id ||
+        !("SO" in body) ||
+        typeof body.SO !== "string" ||
+        !("orderStatus" in body) ||
+        body.orderStatus !== "Pemesanan"
+      ) {
+        throw new Error("Respons pemesanan yang diperbarui tidak valid.");
+      }
+
+      const updatedOffer = {
+        ...offer,
+        SO: body.SO,
+        orderStatus: body.orderStatus,
+      };
+      setOffers((current) =>
+        current.map((item) => (item.id === offer.id ? updatedOffer : item)),
+      );
+      setOfferToReview(null);
+    } catch (continueError: unknown) {
+      setError(
+        continueError instanceof Error
+          ? continueError.message
+          : "Gagal meneruskan penawaran ke pemesanan.",
+      );
+    } finally {
+      setContinuingOfferId(null);
+    }
+  }
+
   return (
     <div className="w-full">
       <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-text sm:text-3xl">Penawaran Saya</h1>
+        <h1 className="text-2xl font-semibold text-text sm:text-3xl">{pageTitle}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Daftar permintaan penawaran yang telah Anda buat.
+          {isOrdersPage
+            ? "Daftar pemesanan Anda."
+            : "Daftar permintaan penawaran yang telah Anda buat."}
         </p>
       </header>
 
@@ -546,7 +656,7 @@ export default function MyOffersPage() {
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 id="selected-offer-title" className="font-semibold text-text">
-            Penawaran Terpilih
+            {isOrdersPage ? "Pesanan Terpilih" : "Penawaran Terpilih"}
           </h2>
           <div className="flex items-center gap-2">
             {selectedOffer && (
@@ -685,7 +795,7 @@ export default function MyOffersPage() {
                 {selectedOffer ? (
                   <>
                     <tr className="align-top text-slate-700">
-                      <th scope="row" className="w-[12%] bg-background px-3 py-3 font-semibold text-text">Nomor Penawaran</th>
+                      <th scope="row" className="w-[12%] bg-background px-3 py-3 font-semibold text-text">{isOrdersPage ? "Nomor Pesanan" : "Nomor Penawaran"}</th>
                       <td className="w-[21%] break-words px-3 py-3">{selectedOffer.SO}</td>
                       <th scope="row" className="w-[12%] bg-background px-3 py-3 font-semibold text-text">Produk</th>
                       <td className="w-[21%] break-words px-3 py-3">{selectedOffer.productName}</td>
@@ -708,14 +818,16 @@ export default function MyOffersPage() {
                       <tr>
                         <td colSpan={6} className="px-4 py-3 text-right">
                           <div className="flex justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => startEditingOffer(selectedOffer)}
-                              disabled={cancelingOfferId !== null}
-                              className="rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              Edit
-                            </button>
+                            {!isOrdersPage && (
+                              <button
+                                type="button"
+                                onClick={() => startEditingOffer(selectedOffer)}
+                                disabled={cancelingOfferId !== null}
+                                className="rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                Edit
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => setOfferToCancel(selectedOffer)}
@@ -730,7 +842,9 @@ export default function MyOffersPage() {
                     ) : selectedOffer.orderStatus !== "Dibatalkan" ? (
                       <tr>
                         <td colSpan={6} className="px-4 py-3 text-sm text-slate-500">
-                          Penawaran tidak dapat dibatalkan atau diedit setelah masuk tahap produksi.
+                          {isOrdersPage
+                            ? "Pesanan tidak dapat dibatalkan setelah masuk tahap produksi."
+                            : "Penawaran tidak dapat dibatalkan atau diedit setelah masuk tahap produksi."}
                         </td>
                       </tr>
                     ) : null}
@@ -750,33 +864,36 @@ export default function MyOffersPage() {
 
       <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-primary text-white">
               <tr>
-                <th className="px-4 py-3 font-semibold">Nomor Penawaran</th>
+                <th className="px-4 py-3 font-semibold">{isOrdersPage ? "Nomor Pesanan" : "Nomor Penawaran"}</th>
                 <th className="px-4 py-3 font-semibold">Produk</th>
                 <th className="px-4 py-3 font-semibold">Jumlah</th>
                 <th className="px-4 py-3 font-semibold">Tanggal Pengajuan</th>
                 <th className="px-4 py-3 font-semibold">Jadwal Pengiriman</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Tinjau</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-500">
                     Memuat penawaran...
                   </td>
                 </tr>
-              ) : offers.length === 0 ? (
+              ) : matchingOffers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500">
-                    Anda belum membuat penawaran.
+                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-500">
+                    {isOrdersPage
+                      ? "Anda belum memiliki pemesanan."
+                      : "Anda belum membuat penawaran."}
                   </td>
                 </tr>
               ) : filteredOffers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-500">
                     Tidak ada penawaran yang cocok dengan filter.
                   </td>
                 </tr>
@@ -813,6 +930,18 @@ export default function MyOffersPage() {
                         {offer.orderStatus}
                       </span>
                     </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setOfferToReview(offer);
+                        }}
+                        className="rounded-full border border-primary px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      >
+                        Tinjau
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -822,11 +951,160 @@ export default function MyOffersPage() {
         {!loading && !error && (
           <div className="border-t border-border px-5 py-4">
             <p className="text-sm text-slate-500">
-              {filteredOffers.length} dari {offers.length} penawaran
+              {filteredOffers.length} dari {matchingOffers.length} {isOrdersPage ? "pesanan" : "penawaran"}
             </p>
           </div>
         )}
       </section>
+      {offerToReview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              continuingOfferId === null &&
+              cancelingOfferId === null
+            ) {
+              setOfferToReview(null);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-offer-title"
+            className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="review-offer-title" className="text-lg font-semibold text-text">
+                  Tinjau {isOrdersPage ? "Pesanan" : "Penawaran"} {offerToReview.SO}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Detail {isOrdersPage ? "pesanan" : "penawaran"} hanya dapat dilihat.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup tinjauan penawaran"
+                onClick={() => setOfferToReview(null)}
+                disabled={continuingOfferId !== null || cancelingOfferId !== null}
+                className="rounded-full p-1 text-slate-500 hover:bg-background disabled:opacity-50"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <section className="mt-5 rounded-xl border border-border p-4">
+              <h3 className="font-semibold text-text">Alamat Pengiriman</h3>
+              <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ["Perusahaan", offerToReview.customerDetail.companyName],
+                  ["Alamat", offerToReview.customerDetail.companyAddress],
+                  ["Contact person", offerToReview.customerDetail.contactPerson],
+                  ["Email", offerToReview.customerDetail.email || "—"],
+                  ["Telepon", offerToReview.customerDetail.phone || "—"],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-slate-500">{label}</dt>
+                    <dd className="mt-1 whitespace-pre-wrap font-medium text-text">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section className="mt-4 rounded-xl border border-border p-4">
+              <h3 className="font-semibold text-text">
+                Informasi {isOrdersPage ? "Pesanan" : "Penawaran"}
+              </h3>
+              <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  [isOrdersPage ? "Nomor pesanan" : "Nomor penawaran", offerToReview.SO],
+                  ["Status order", offerToReview.orderStatus],
+                  ["Tanggal pengajuan", formatDate(offerToReview.orderAt)],
+                  ["Nama produk", offerToReview.productName],
+                  ["Tipe produk", offerToReview.productType],
+                  ["Coating", offerToReview.coatingType],
+                  ["Coating mass", formatNumber(offerToReview.coatingMass, "g/m²")],
+                  ["TCT", `${formatNumber(offerToReview.TCT, "mm")} (${formatNumber(offerToReview.minTCT, "")}–${formatNumber(offerToReview.maxTCT, "mm")})`],
+                  ["BMT", `${formatNumber(offerToReview.BMT, "mm")} (${formatNumber(offerToReview.minBMT, "")}–${formatNumber(offerToReview.maxBMT, "mm")})`],
+                  ["Lebar", `${formatNumber(offerToReview.width, "mm")} (${formatNumber(offerToReview.minWidth, "")}–${formatNumber(offerToReview.maxWidth, "mm")})`],
+                  ["Grade", offerToReview.Grade],
+                  ["Yield Strength (YS)", `${formatNumber(offerToReview.YS, "MPa")} (${formatNumber(offerToReview.minYS, "")}–${formatNumber(offerToReview.maxYS, "MPa")})`],
+                  ["Tensile Strength (TS)", `${formatNumber(offerToReview.TS, "MPa")} (${formatNumber(offerToReview.minTS, "")}–${formatNumber(offerToReview.maxTS, "MPa")})`],
+                  ["Elongation (EL)", `${formatNumber(offerToReview.EL, "%")} (${formatNumber(offerToReview.minEL, "")}–${formatNumber(offerToReview.maxEL, "%")})`],
+                  ["Chemical treatment", offerToReview.chemicalTreatment],
+                  ["Berat coil minimum", formatNumber(offerToReview.minCoilWeight, "kg")],
+                  ["Berat coil maksimum", formatNumber(offerToReview.maxCoilWeight, "kg")],
+                  ["Jumlah order", formatNumber(offerToReview.totalQuantity, "kg")],
+                  ["Tujuan", offerToReview.export],
+                  ["Jadwal pengiriman", formatDate(offerToReview.deliveryTime)],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-slate-500">{label}</dt>
+                    <dd className="mt-1 whitespace-pre-wrap font-medium text-text">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-4 border-t border-border pt-3 text-sm">
+                <h4 className="text-slate-500">Catatan customer</h4>
+                <p className="mt-1 whitespace-pre-wrap font-medium text-text">
+                  {offerToReview.note || "—"}
+                </p>
+              </div>
+            </section>
+
+            <section className="mt-4 rounded-xl bg-background p-4">
+              <h3 className="font-semibold text-text">Catatan Sales Manager</h3>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
+                {offerToReview.salesManagerNote?.trim() || "Belum ada catatan dari Sales Manager."}
+              </p>
+            </section>
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              >
+                {error}
+              </p>
+            )}
+            <div className="mt-5 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setOfferToCancel(offerToReview);
+                  setOfferToReview(null);
+                }}
+                disabled={
+                  !CANCELLABLE_OFFER_STATUSES.includes(offerToReview.orderStatus) ||
+                  continuingOfferId !== null ||
+                  cancelingOfferId !== null
+                }
+                className="rounded-full border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Batalkan {isOrdersPage ? "Pesanan" : "Penawaran"}
+              </button>
+              {!isOrdersPage && (
+                <button
+                  type="button"
+                  onClick={() => void handleContinueToOrder(offerToReview)}
+                  disabled={
+                    offerToReview.orderStatus !== "Diterima" ||
+                    continuingOfferId !== null ||
+                    cancelingOfferId !== null
+                  }
+                  className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {continuingOfferId === offerToReview.id
+                    ? "Meneruskan..."
+                    : "Teruskan ke Pemesanan"}
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
       {offerToCancel && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
@@ -918,4 +1196,8 @@ export default function MyOffersPage() {
       )}
     </div>
   );
+}
+
+export default function MyOffersPageRoute() {
+  return <MyOffersPage />;
 }

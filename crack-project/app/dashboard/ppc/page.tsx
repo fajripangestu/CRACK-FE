@@ -6,9 +6,9 @@ import {
 
 const pages = [
   {
-    title: "Persetujuan Customer Order",
+    title: "Persetujuan Penawaran",
     description:
-      "Periksa order dan catat keputusan persetujuan PPC berdasarkan posisi Anda.",
+      "Periksa penawaran dan catat keputusan persetujuan PPC berdasarkan posisi Anda.",
     href: "/dashboard/ppc/persetujuan-order",
     icon: ClipboardDocumentCheckIcon,
   },
@@ -22,7 +22,7 @@ export default function PpcDashboardPage() {
           Dashboard PPC
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Tinjau customer order dan kelola persetujuan PPC.
+          Tinjau penawaran customer dan kelola persetujuan PPC.
         </p>
       </header>
 

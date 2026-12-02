@@ -28,6 +28,13 @@ const DEMO_ACCOUNTS = [
     password: "admin1234",
   },
   {
+    label: "Sales Manager",
+    role: "ADMIN",
+    department: "SALES",
+    email: "salesmanager@example.com",
+    password: "salesmanager123",
+  },
+  {
     label: "QA Manager",
     role: "ADMIN",
     department: "QA",
@@ -47,6 +54,13 @@ const DEMO_ACCOUNTS = [
     department: "PPC",
     email: "ppcmanager@example.com",
     password: "ppcmanager123",
+  },
+  {
+    label: "PPC Admin",
+    role: "ADMIN",
+    department: "PPC",
+    email: "ppcadmin@example.com",
+    password: "ppcadmin123",
   },
   {
     label: "Procurement Manager",
@@ -137,7 +151,9 @@ export default function LoginPage() {
                 : data.user.department === "PRODUCTION"
                   ? "/dashboard/production"
                     : data.user.department === "PPC"
-                        ? "/dashboard/ppc"
+                        ? data.user.position === "ADMINISTRATIVE_STAFF"
+                          ? "/dashboard/ppc-admin"
+                          : "/dashboard/ppc"
                         : data.user.department === "PROCUREMENT"
                           ? "/dashboard/procurement"
                           : "/dashboard/admin";
